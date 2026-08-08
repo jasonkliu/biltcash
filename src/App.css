@@ -24,11 +24,11 @@
 /* Controls */
 .controls {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px 32px;
 }
 .field { display: flex; flex-direction: column; gap: 8px; }
-.field-label { font-size: 0.82rem; color: var(--text-2); font-weight: 500; }
+.field-label { font-size: 0.82rem; color: var(--text-2); font-weight: 500; text-align: center; }
 .field-input {
   display: flex;
   align-items: center;
@@ -95,9 +95,10 @@
 .chart { width: 100%; }
 
 /* Footer */
-.foot summary { cursor: pointer; color: var(--text-2); font-size: 0.9rem; }
-.foot ul { color: var(--text-2); font-size: 0.88rem; line-height: 1.5; }
-.foot .disclaimer { color: var(--muted); font-size: 0.8rem; }
+.foot h3 { margin: 0 0 10px; font-size: 1.05rem; }
+.foot ul { color: var(--text-2); font-size: 0.88rem; line-height: 1.5; margin: 0; padding-left: 20px; }
+.foot ul li { margin-bottom: 6px; }
+.foot .disclaimer { color: var(--muted); font-size: 0.8rem; margin-bottom: 0; }
 
 @media (max-width: 720px) {
   .controls { grid-template-columns: 1fr; }

@@ -74,11 +74,21 @@ export default function App() {
   const dark = useDarkMode()
   const colors = dark ? COLORS.dark : COLORS.light
 
+  // Both curves level out once everyday spend reaches rent, so cap spend there
+  // (plus a little headroom) rather than allowing arbitrarily large values.
+  const spendMax = rent + 1000
+
+  const setRentClamped = (v) => {
+    setRent(v)
+    if (spend > v + 1000) setSpend(v + 1000)
+  }
+  const setSpendClamped = (v) => setSpend(Math.min(v, spendMax))
+
   const result = useMemo(() => compare(rent, spend), [rent, spend])
   const { housing, flex, winner, delta } = result
 
   const chartData = useMemo(() => {
-    const maxX = Math.max(rent * 2, spend * 1.5, 3000)
+    const maxX = spendMax
     const steps = 60
     const data = []
     for (let i = 0; i <= steps; i++) {
@@ -87,7 +97,7 @@ export default function App() {
       data.push({ spend: s, housing: c.housing.points, flex: c.flex.points })
     }
     return data
-  }, [rent, spend])
+  }, [rent, spend, spendMax])
 
   return (
     <div className="app">
@@ -104,7 +114,7 @@ export default function App() {
           label="Monthly rent (Bilt Housing Payment)"
           prefix="$"
           value={rent}
-          onChange={setRent}
+          onChange={setRentClamped}
           min={500}
           max={15000}
           step={50}
@@ -113,9 +123,9 @@ export default function App() {
           label="Monthly everyday spend on the card"
           prefix="$"
           value={spend}
-          onChange={setSpend}
+          onChange={setSpendClamped}
           min={0}
-          max={15000}
+          max={spendMax}
           step={50}
         />
       </section>
@@ -185,8 +195,8 @@ export default function App() {
           Flexible caps at 1×.
         </p>
         <div className="chart">
-          <ResponsiveContainer width="100%" height={340}>
-            <LineChart data={chartData} margin={{ top: 10, right: 24, bottom: 24, left: 8 }}>
+          <ResponsiveContainer width="100%" height={370}>
+            <LineChart data={chartData} margin={{ top: 10, right: 24, bottom: 28, left: 8 }}>
               <CartesianGrid stroke={dark ? '#2c2c2a' : '#e1e0d9'} vertical={false} />
               <XAxis
                 dataKey="spend"
@@ -214,8 +224,9 @@ export default function App() {
                 }}
               />
               <Legend
+                verticalAlign="bottom"
                 formatter={(v) => (v === 'housing' ? 'Housing-only' : 'Flexible Bilt Cash')}
-                wrapperStyle={{ paddingTop: 8 }}
+                wrapperStyle={{ paddingTop: 12, bottom: 0 }}
               />
               <ReferenceLine x={spend} stroke="#898781" strokeDasharray="4 4" />
               <Line type="monotone" dataKey="housing" stroke={colors.housing} strokeWidth={2} dot={false} />
@@ -225,29 +236,27 @@ export default function App() {
         </div>
       </section>
 
-      <footer className="foot">
-        <details>
-          <summary>How this is calculated</summary>
-          <ul>
-            <li>
-              <strong>Housing-only:</strong> Everyday Spend Ratio = spend ÷ rent picks a tier
-              ({HOUSING_TIERS.map((t) => `${t.mult}×`).join(' / ')}). Points = multiplier × rent,
-              with a 250-point floor when a housing payment is made. No Bilt Cash.
-            </li>
-            <li>
-              <strong>Flexible Bilt Cash:</strong> 4% of everyday spend becomes Bilt Cash, redeemed
-              toward housing points at $3 → 100 points, capped at 1 point per $1 of rent. Bilt Cash is
-              not redeemable for real cash, so it's assumed to go toward housing points; anything past
-              the 1× cap is excess that carries over to a future cycle.
-            </li>
-            <li>
-              Both options are compared purely in Bilt Points earned this cycle.
-            </li>
-          </ul>
-          <p className="disclaimer">
-            Estimates for comparison only, based on the offer terms provided. Not financial advice.
-          </p>
-        </details>
+      <footer className="foot card">
+        <h3>How this is calculated</h3>
+        <ul>
+          <li>
+            <strong>Housing-only:</strong> Everyday Spend Ratio = spend ÷ rent picks a tier
+            ({HOUSING_TIERS.map((t) => `${t.mult}×`).join(' / ')}). Points = multiplier × rent,
+            with a 250-point floor when a housing payment is made. No Bilt Cash.
+          </li>
+          <li>
+            <strong>Flexible Bilt Cash:</strong> 4% of everyday spend becomes Bilt Cash, redeemed
+            toward housing points at $3 → 100 points, capped at 1 point per $1 of rent. Bilt Cash is
+            not redeemable for real cash, so it's assumed to go toward housing points; anything past
+            the 1× cap is excess that carries over to a future cycle.
+          </li>
+          <li>
+            Both options are compared purely in Bilt Points earned this cycle.
+          </li>
+        </ul>
+        <p className="disclaimer">
+          Estimates for comparison only, based on the offer terms provided. Not financial advice.
+        </p>
       </footer>
     </div>
   )

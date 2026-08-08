@@ -99,6 +99,14 @@ export default function App() {
     return data
   }, [rent, spend, spendMax])
 
+  // Nice, rent-scaled x-axis ticks so the horizontal axis rescales with rent.
+  const xTicks = useMemo(() => {
+    const step = spendMax <= 3000 ? 500 : spendMax <= 8000 ? 1000 : 2000
+    const ticks = []
+    for (let t = 0; t <= spendMax; t += step) ticks.push(t)
+    return ticks
+  }, [spendMax])
+
   return (
     <div className="app">
       <header className="hero">
@@ -201,6 +209,9 @@ export default function App() {
               <XAxis
                 dataKey="spend"
                 type="number"
+                domain={[0, spendMax]}
+                ticks={xTicks}
+                allowDataOverflow
                 tickFormatter={(v) => `$${(v / 1000).toFixed(v % 1000 ? 1 : 0)}k`}
                 tick={{ fill: '#898781', fontSize: 12 }}
                 stroke={dark ? '#383835' : '#c3c2b7'}

@@ -3,7 +3,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, ReferenceLine,
 } from 'recharts'
-import { compare, HOUSING_TIERS, BREAKEVEN_CENTS } from './calc.js'
+import { compare, HOUSING_TIERS } from './calc.js'
 import './App.css'
 
 const usd = (n) =>
@@ -70,12 +70,11 @@ function Stat({ label, value, hint }) {
 export default function App() {
   const [rent, setRent] = useState(5000)
   const [spend, setSpend] = useState(2000)
-  const [pointValue, setPointValue] = useState(2.0) // ¢ per Bilt Point
 
   const dark = useDarkMode()
   const colors = dark ? COLORS.dark : COLORS.light
 
-  const result = useMemo(() => compare(rent, spend, pointValue), [rent, spend, pointValue])
+  const result = useMemo(() => compare(rent, spend), [rent, spend])
   const { housing, flex, winner, delta } = result
 
   const chartData = useMemo(() => {
@@ -84,11 +83,11 @@ export default function App() {
     const data = []
     for (let i = 0; i <= steps; i++) {
       const s = Math.round((maxX / steps) * i)
-      const c = compare(rent, s, pointValue)
-      data.push({ spend: s, housing: c.housing.value, flex: c.flex.value })
+      const c = compare(rent, s)
+      data.push({ spend: s, housing: c.housing.points, flex: c.flex.points })
     }
     return data
-  }, [rent, spend, pointValue])
+  }, [rent, spend])
 
   return (
     <div className="app">
@@ -96,7 +95,7 @@ export default function App() {
         <h1>Bilt Rewards — Option Comparison</h1>
         <p className="sub">
           Compare the <strong>Housing-only Option</strong> against the{' '}
-          <strong>Flexible Bilt Cash Option</strong> for one billing cycle.
+          <strong>Flexible Bilt Cash Option</strong> in Bilt Points earned per billing cycle.
         </p>
       </header>
 
@@ -119,26 +118,17 @@ export default function App() {
           max={15000}
           step={50}
         />
-        <NumberField
-          label="Assumed value per Bilt Point"
-          prefix="¢"
-          value={pointValue}
-          onChange={setPointValue}
-          min={0.5}
-          max={5}
-          step={0.1}
-        />
       </section>
 
       <section className="verdict card" data-winner={winner}>
         {winner === 'tie' ? (
-          <span>Both options deliver the same value — {usd(housing.value)}.</span>
+          <span>Both options earn the same — {pts(housing.points)} Bilt Points this cycle.</span>
         ) : (
           <span>
-            <strong>{winner === 'flex' ? 'Flexible Bilt Cash' : 'Housing-only'}</strong> wins by{' '}
-            <strong>{usd(delta)}</strong> this cycle
-            {pointValue < BREAKEVEN_CENTS && winner === 'flex' && (
-              <em className="note"> — at under {BREAKEVEN_CENTS}¢/pt, keeping Bilt Cash beats redeeming it for housing points.</em>
+            <strong>{winner === 'flex' ? 'Flexible Bilt Cash' : 'Housing-only'}</strong> earns{' '}
+            <strong>{pts(delta)} more Bilt Points</strong> this cycle
+            {winner === 'housing' && housing.mult === 1.25 && (
+              <em className="note"> — only Housing-only can exceed 1× (up to 1.25×); Flexible caps at 1×.</em>
             )}
           </span>
         )}
@@ -150,8 +140,8 @@ export default function App() {
             <span className="swatch" style={{ background: colors.housing }} />
             <h2>Housing-only Option</h2>
           </div>
-          <div className="big-value">{usd(housing.value)}</div>
-          <div className="big-sub">estimated value / cycle</div>
+          <div className="big-value">{pts(housing.points)}</div>
+          <div className="big-sub">Bilt Points / cycle</div>
           <div className="stats">
             <Stat label="Everyday Spend Ratio" value={`${(housing.ratio * 100).toFixed(0)}%`} hint={housing.tier.label} />
             <Stat label="Points multiplier" value={`${housing.mult}×`} />
@@ -160,7 +150,7 @@ export default function App() {
               value={pts(housing.points)}
               hint={housing.floorApplied ? '250-pt minimum floor applied' : `${housing.mult}× on ${usd(rent)} housing`}
             />
-            <Stat label="Bilt Cash" value="$0" hint="not earned on this option" />
+            <Stat label="Bilt Cash" value="—" hint="not earned on this option" />
           </div>
         </div>
 
@@ -169,31 +159,30 @@ export default function App() {
             <span className="swatch" style={{ background: colors.flex }} />
             <h2>Flexible Bilt Cash Option</h2>
           </div>
-          <div className="big-value">{usd(flex.value)}</div>
-          <div className="big-sub">estimated value / cycle</div>
+          <div className="big-value">{pts(flex.points)}</div>
+          <div className="big-sub">Bilt Points / cycle</div>
           <div className="stats">
-            <Stat label="Bilt Cash earned (4%)" value={usd(flex.cash)} />
+            <Stat label="Bilt Cash earned (4%)" value={usd(flex.cash)} hint={`$3 = 100 pts, ${usd(flex.cashToMax)} to max`} />
             <Stat
               label="Housing points unlocked"
-              value={pts(flex.housingPoints)}
-              hint={
-                !flex.redeemWorthwhile
-                  ? 'not redeeming (point value < 3¢)'
-                  : flex.maxedOut
-                  ? 'maxed at 1×'
-                  : `needs ${usd(flex.cashToMax)} cash to max`
-              }
+              value={pts(flex.points)}
+              hint={flex.maxedOut ? 'maxed at 1× the payment' : 'below the 1× cap'}
             />
             <Stat label="Bilt Cash redeemed" value={usd(flex.cashRedeemed)} />
-            <Stat label="Leftover Bilt Cash" value={usd(flex.leftoverCash)} hint="kept for other redemptions" />
+            <Stat
+              label="Excess Bilt Cash"
+              value={usd(flex.excessCash)}
+              hint={flex.excessCash > 0 ? 'beyond 1× cap — carries over' : 'none'}
+            />
           </div>
         </div>
       </section>
 
       <section className="card chart-card">
-        <h3>Value vs. everyday spend</h3>
+        <h3>Bilt Points vs. everyday spend</h3>
         <p className="chart-sub">
-          At {usd(rent)} rent and {pointValue}¢/point. Vertical line marks your current spend.
+          At {usd(rent)} rent. Vertical line marks your current spend. Housing-only can reach 1.25×;
+          Flexible caps at 1×.
         </p>
         <div className="chart">
           <ResponsiveContainer width="100%" height={340}>
@@ -208,13 +197,14 @@ export default function App() {
                 label={{ value: 'Everyday spend', position: 'insideBottom', offset: -12, fill: '#898781', fontSize: 12 }}
               />
               <YAxis
-                tickFormatter={(v) => `$${v}`}
+                tickFormatter={(v) => `${(v / 1000).toFixed(v % 1000 ? 1 : 0)}k`}
                 tick={{ fill: '#898781', fontSize: 12 }}
                 stroke={dark ? '#383835' : '#c3c2b7'}
-                width={56}
+                width={44}
+                label={{ value: 'Bilt Points', angle: -90, position: 'insideLeft', fill: '#898781', fontSize: 12 }}
               />
               <Tooltip
-                formatter={(v, n) => [usd(v), n === 'housing' ? 'Housing-only' : 'Flexible Bilt Cash']}
+                formatter={(v, n) => [`${pts(v)} pts`, n === 'housing' ? 'Housing-only' : 'Flexible Bilt Cash']}
                 labelFormatter={(v) => `Everyday spend: ${usd(v)}`}
                 contentStyle={{
                   background: dark ? '#1a1a19' : '#fcfcfb',
@@ -245,13 +235,13 @@ export default function App() {
               with a 250-point floor when a housing payment is made. No Bilt Cash.
             </li>
             <li>
-              <strong>Flexible Bilt Cash:</strong> 4% of everyday spend becomes Bilt Cash. It can be
-              redeemed at $3 → 100 points on housing, capped at 1 point per $1 of rent. Redeeming only
-              pays off above the 3¢/point break-even; otherwise the Bilt Cash is kept at face value.
+              <strong>Flexible Bilt Cash:</strong> 4% of everyday spend becomes Bilt Cash, redeemed
+              toward housing points at $3 → 100 points, capped at 1 point per $1 of rent. Bilt Cash is
+              not redeemable for real cash, so it's assumed to go toward housing points; anything past
+              the 1× cap is excess that carries over to a future cycle.
             </li>
             <li>
-              Both are converted to dollars using your assumed point value; the Flexible total adds any
-              leftover Bilt Cash at $1 = $1.
+              Both options are compared purely in Bilt Points earned this cycle.
             </li>
           </ul>
           <p className="disclaimer">

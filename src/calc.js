@@ -14,15 +14,23 @@ export const POINTS_PER_CASH = 100 / CASH_PER_100_PTS // ~33.33 pts per $1 Bilt 
 export const PREMIUM_ANNUAL_FEE = 495
 export const HOTEL_CREDIT_MAX = 400
 export const THREE_X_SPEND_CAP = 25000
+export const AUTHORIZED_USER_ANNUAL_FEE = 95
+export const AUTHORIZED_USER_3X_SPEND_CAP = 25000
 
-export function annualCard(spend, hotelCredit = HOTEL_CREDIT_MAX) {
-  const spendAt3x = Math.min(Math.max(spend, 0), THREE_X_SPEND_CAP)
-  const spendAt2x = Math.max(spend - THREE_X_SPEND_CAP, 0)
+export function annualCard(spend, hotelCredit = HOTEL_CREDIT_MAX, authorizedUsers = 0) {
+  const users = Math.min(5, Math.max(0, authorizedUsers))
+  const threeXSpendCap = THREE_X_SPEND_CAP + users * AUTHORIZED_USER_3X_SPEND_CAP
+  const spendAt3x = Math.min(Math.max(spend, 0), threeXSpendCap)
+  const spendAt2x = Math.max(spend - threeXSpendCap, 0)
   const points = spendAt3x * 3 + spendAt2x * 2
-  const effectiveFee = PREMIUM_ANNUAL_FEE - hotelCredit
+  const authorizedUserFees = users * AUTHORIZED_USER_ANNUAL_FEE
+  const effectiveFee = PREMIUM_ANNUAL_FEE + authorizedUserFees - hotelCredit
   const feePerPoint = points > 0 ? effectiveFee / points : null
   const breakEvenCpp = points > 0 ? (effectiveFee / points) * 100 : null
-  return { spendAt3x, spendAt2x, points, hotelCredit, effectiveFee, feePerPoint, breakEvenCpp }
+  return {
+    spendAt3x, spendAt2x, points, hotelCredit, authorizedUsers: users,
+    authorizedUserFees, threeXSpendCap, effectiveFee, feePerPoint, breakEvenCpp,
+  }
 }
 
 // Everyday Spend Ratio tiers for the Housing-only Option.

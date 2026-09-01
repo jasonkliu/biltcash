@@ -28,7 +28,7 @@
 }
 .page-nav button.active { background: var(--accent); color: #fff; }
 .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 5px; }
-.annual-controls { grid-template-columns: repeat(3, 1fr); }
+.annual-controls { grid-template-columns: repeat(4, 1fr); }
 .premium { background: #7c4dff; }
 .credit { background: #2a9d68; }
 

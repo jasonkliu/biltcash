@@ -8,6 +8,23 @@ export const BILT_CASH_RATE = 0.04  // Flexible: 4% back in Bilt Cash on Everyda
 export const CASH_PER_100_PTS = 3   // Flexible: $3 of Bilt Cash unlocks 100 Bilt Points
 export const POINTS_PER_CASH = 100 / CASH_PER_100_PTS // ~33.33 pts per $1 Bilt Cash
 
+// Annual-fee card model. Earnings are 3× through the first $25,000 in annual
+// eligible spend, then 2× thereafter. Hotel credit is deliberately supplied by
+// the user: its face value and usable value are not necessarily the same.
+export const PREMIUM_ANNUAL_FEE = 495
+export const HOTEL_CREDIT_MAX = 400
+export const THREE_X_SPEND_CAP = 25000
+
+export function annualCard(spend, hotelCredit = HOTEL_CREDIT_MAX) {
+  const spendAt3x = Math.min(Math.max(spend, 0), THREE_X_SPEND_CAP)
+  const spendAt2x = Math.max(spend - THREE_X_SPEND_CAP, 0)
+  const points = spendAt3x * 3 + spendAt2x * 2
+  const effectiveFee = PREMIUM_ANNUAL_FEE - hotelCredit
+  const feePerPoint = points > 0 ? effectiveFee / points : null
+  const breakEvenCpp = points > 0 ? (effectiveFee / points) * 100 : null
+  return { spendAt3x, spendAt2x, points, hotelCredit, effectiveFee, feePerPoint, breakEvenCpp }
+}
+
 // Everyday Spend Ratio tiers for the Housing-only Option.
 // ratio = Everyday Spend / Bilt Housing Payment (as a fraction).
 export const HOUSING_TIERS = [

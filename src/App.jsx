@@ -3,7 +3,10 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, ReferenceLine,
 } from 'recharts'
-import { compare, HOUSING_TIERS } from './calc.js'
+import {
+  annualCard, compare, HOUSING_TIERS, HOTEL_CREDIT_MAX,
+  PREMIUM_ANNUAL_FEE, THREE_X_SPEND_CAP,
+} from './calc.js'
 import './App.css'
 
 const usd = (n) =>
@@ -67,7 +70,130 @@ function Stat({ label, value, hint }) {
   )
 }
 
+function AnnualFeePage({ dark }) {
+  const [annualSpend, setAnnualSpend] = useState(25000)
+  const [hotelCredit, setHotelCredit] = useState(HOTEL_CREDIT_MAX)
+  const [pointValue, setPointValue] = useState(2.0)
+  const model = useMemo(() => annualCard(annualSpend, hotelCredit), [annualSpend, hotelCredit])
+  const { points, spendAt3x, spendAt2x, effectiveFee, breakEvenCpp } = model
+  const pointValueDollars = pointValue / 100
+  const pointsValue = points * pointValueDollars
+  const netAfterEffectiveFee = pointsValue - effectiveFee
+  const chartMax = Math.max(50000, Math.ceil(annualSpend / 5000) * 5000)
+  const chartData = useMemo(() => {
+    const steps = 80
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const spend = Math.round((chartMax / steps) * i)
+      const item = annualCard(spend, hotelCredit)
+      const value = item.points * pointValueDollars
+      return {
+        spend,
+        points: item.points,
+        valueAfterFullFee: value - PREMIUM_ANNUAL_FEE,
+        valueAfterCredit: value - item.effectiveFee,
+      }
+    })
+  }, [chartMax, hotelCredit, pointValueDollars])
+
+  return (
+    <>
+      <header className="hero">
+        <p className="eyebrow">Annual card model</p>
+        <h1>Annual Fee &amp; Points</h1>
+        <p className="sub">
+          Model annual eligible spend, the hotel credit you expect to realize, and the card’s net annual cost.
+        </p>
+      </header>
+
+      <section className="controls card annual-controls">
+        <NumberField label="Annual eligible spend" prefix="$" value={annualSpend}
+          onChange={(v) => setAnnualSpend(Math.max(0, v))} min={0} max={100000} step={500} />
+        <NumberField label="Hotel credit value you’ll use" prefix="$" value={hotelCredit}
+          onChange={(v) => setHotelCredit(Math.min(HOTEL_CREDIT_MAX, Math.max(0, v)))} min={0} max={HOTEL_CREDIT_MAX} step={25} />
+        <NumberField label="Bilt Point value" prefix="¢" value={pointValue}
+          onChange={(v) => setPointValue(Math.max(1.0, v))} min={1.0} max={3} step={0.1} />
+      </section>
+
+      <section className="cards annual-summary">
+        <div className="card option">
+          <div className="option-head"><span className="swatch premium" /><h2>Annual points earned</h2></div>
+          <div className="big-value">{pts(points)}</div>
+          <div className="big-sub">Bilt Points / year</div>
+          <div className="stats">
+            <Stat label="At 3×" value={pts(spendAt3x * 3)} hint={`${usd(spendAt3x)} of spend`} />
+            <Stat label="At 2×" value={pts(spendAt2x * 2)} hint={`${usd(spendAt2x)} above $25k`} />
+          </div>
+        </div>
+        <div className="card option">
+          <div className="option-head"><span className="swatch credit" /><h2>Annual cost</h2></div>
+          <div className="big-value">{usd(effectiveFee)}</div>
+          <div className="big-sub">effective annual fee</div>
+          <div className="stats">
+            <Stat label="Card annual fee" value={usd(PREMIUM_ANNUAL_FEE)} />
+            <Stat label="Hotel credit used" value={`−${usd(hotelCredit)}`} hint={`up to ${usd(HOTEL_CREDIT_MAX)}; $200 twice yearly`} />
+            <Stat label="Break-even point value" value={breakEvenCpp === null ? '—' : `${breakEvenCpp.toFixed(2)}¢`} hint="needed to cover effective fee" />
+            <Stat label="Points value after fee" value={usd(netAfterEffectiveFee)} hint={`${pts(points)} pts at ${pointValue.toFixed(1)}¢ each`} />
+          </div>
+        </div>
+      </section>
+
+      <section className="card chart-card">
+        <h3>Points earned vs. annual spend</h3>
+        <p className="chart-sub">3× applies to the first {usd(THREE_X_SPEND_CAP)}; every dollar after that earns 2×.</p>
+        <div className="chart">
+          <ResponsiveContainer width="100%" height={330}>
+            <LineChart data={chartData} margin={{ top: 10, right: 24, bottom: 28, left: 8 }}>
+              <CartesianGrid stroke={dark ? '#2c2c2a' : '#e1e0d9'} vertical={false} />
+              <XAxis dataKey="spend" type="number" domain={[0, chartMax]} tickFormatter={(v) => `$${v / 1000}k`}
+                tick={{ fill: '#898781', fontSize: 12 }} stroke={dark ? '#383835' : '#c3c2b7'}
+                label={{ value: 'Annual eligible spend', position: 'insideBottom', offset: -12, fill: '#898781', fontSize: 12 }} />
+              <YAxis tickFormatter={(v) => `${v / 1000}k`} tick={{ fill: '#898781', fontSize: 12 }} width={44}
+                stroke={dark ? '#383835' : '#c3c2b7'} label={{ value: 'Bilt Points', angle: -90, position: 'insideLeft', fill: '#898781', fontSize: 12 }} />
+              <Tooltip formatter={(v) => [`${pts(v)} pts`, 'Annual points']} labelFormatter={(v) => `Annual spend: ${usd(v)}`}
+                contentStyle={{ background: dark ? '#1a1a19' : '#fcfcfb', border: `1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(11,11,11,0.1)'}`, borderRadius: 8, color: dark ? '#fff' : '#0b0b0b' }} />
+              <ReferenceLine x={THREE_X_SPEND_CAP} stroke="#898781" strokeDasharray="4 4" label={{ value: '3× cap', fill: '#898781', fontSize: 11 }} />
+              <ReferenceLine x={annualSpend} stroke="#3987e5" strokeDasharray="4 4" />
+              <Line type="monotone" dataKey="points" name="Annual points" stroke="#7c4dff" strokeWidth={2.5} dot={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+
+      <section className="card chart-card">
+        <h3>Points value after the annual fee</h3>
+        <p className="chart-sub">At {pointValue.toFixed(1)}¢ per point. The credit-adjusted line uses {usd(hotelCredit)} of the available hotel credit.</p>
+        <div className="chart">
+          <ResponsiveContainer width="100%" height={330}>
+            <LineChart data={chartData} margin={{ top: 10, right: 24, bottom: 28, left: 8 }}>
+              <CartesianGrid stroke={dark ? '#2c2c2a' : '#e1e0d9'} vertical={false} />
+              <XAxis dataKey="spend" type="number" domain={[0, chartMax]} tickFormatter={(v) => `$${v / 1000}k`}
+                tick={{ fill: '#898781', fontSize: 12 }} stroke={dark ? '#383835' : '#c3c2b7'} />
+              <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: '#898781', fontSize: 12 }} width={52} stroke={dark ? '#383835' : '#c3c2b7'} />
+              <Tooltip formatter={(v, n) => [usd(v), n === 'valueAfterFullFee' ? 'After $495 fee' : 'After hotel credit']}
+                labelFormatter={(v) => `Annual spend: ${usd(v)}`} contentStyle={{ background: dark ? '#1a1a19' : '#fcfcfb', border: `1px solid ${dark ? 'rgba(255,255,255,0.1)' : 'rgba(11,11,11,0.1)'}`, borderRadius: 8, color: dark ? '#fff' : '#0b0b0b' }} />
+              <ReferenceLine y={0} stroke="#898781" />
+              <ReferenceLine x={THREE_X_SPEND_CAP} stroke="#898781" strokeDasharray="4 4" />
+              <Line type="monotone" dataKey="valueAfterFullFee" name="valueAfterFullFee" stroke="#d95926" strokeWidth={2.5} dot={false} />
+              <Line type="monotone" dataKey="valueAfterCredit" name="valueAfterCredit" stroke="#2a9d68" strokeWidth={2.5} dot={false} />
+              <Legend verticalAlign="bottom" formatter={(v) => v === 'valueAfterFullFee' ? 'Points value − $495 fee' : `Points value − ${usd(effectiveFee)} effective fee`} wrapperStyle={{ paddingTop: 12, bottom: 0 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+
+      <footer className="foot card">
+        <h3>Model assumptions</h3>
+        <ul>
+          <li>The {usd(HOTEL_CREDIT_MAX)} Bilt Travel hotel credit is modeled as two {usd(200)} statement credits. Set its slider to the value you realistically expect to receive.</li>
+          <li>Only point value is included in the fee comparison; other card benefits, redemption restrictions, taxes, and opportunity cost are excluded.</li>
+        </ul>
+      </footer>
+    </>
+  )
+}
+
 export default function App() {
+  const [page, setPage] = useState('annual')
   const [rent, setRent] = useState(5000)
   const [spend, setSpend] = useState(2000)
 
@@ -109,6 +235,11 @@ export default function App() {
 
   return (
     <div className="app">
+      <nav className="page-nav" aria-label="Calculators">
+        <button className={page === 'annual' ? 'active' : ''} onClick={() => setPage('annual')}>Annual Fee &amp; Points</button>
+        <button className={page === 'housing' ? 'active' : ''} onClick={() => setPage('housing')}>Housing Rewards</button>
+      </nav>
+      {page === 'annual' ? <AnnualFeePage dark={dark} /> : <>
       <header className="hero">
         <h1>Bilt Rewards — Option Comparison</h1>
         <p className="sub">
@@ -269,6 +400,7 @@ export default function App() {
           Estimates for comparison only, based on the offer terms provided. Not financial advice.
         </p>
       </footer>
+      </>}
     </div>
   )
 }

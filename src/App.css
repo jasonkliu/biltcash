@@ -104,6 +104,7 @@
   margin-top: 6px;
 }
 .big-sub { color: var(--muted); font-size: 0.8rem; margin-bottom: 14px; }
+.big-value-without-subtitle { margin-bottom: 27px; }
 
 .stats {
   display: grid;

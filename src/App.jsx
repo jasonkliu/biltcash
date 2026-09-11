@@ -131,15 +131,14 @@ function AnnualFeePage({ dark }) {
           </div>
         </div>
         <div className="card option">
-          <div className="option-head"><span className="swatch credit" /><h2>Annual cost</h2></div>
-          <div className="big-value">{usd(effectiveFee)}</div>
-          <div className="big-sub">effective annual fee</div>
+          <div className="option-head"><span className="swatch credit" /><h2>Points value after fee</h2></div>
+          <div className="big-value big-value-without-subtitle">{usd(netAfterEffectiveFee)}</div>
           <div className="stats">
             <Stat label="Card annual fee" value={usd(PREMIUM_ANNUAL_FEE)} />
             <Stat label="Authorized users" value={usd(authorizedUserFees)} hint={`${authorizedUsers} × ${usd(AUTHORIZED_USER_ANNUAL_FEE)} annually`} />
             <Stat label="Hotel credit used" value={`−${usd(hotelCredit)}`} hint="Bilt Gold: stack up to $100/mo Bilt Cash with each $200 semiannual hotel credit" />
+            <Stat label="Effective annual fee" value={usd(effectiveFee)} />
             <Stat label="Break-even point value" value={breakEvenCpp === null ? '—' : `${breakEvenCpp.toFixed(2)}¢`} hint="needed to cover effective fee" />
-            <Stat label="Points value after fee" value={usd(netAfterEffectiveFee)} hint={`${pts(points)} pts at ${pointValue.toFixed(1)}¢ each`} />
           </div>
         </div>
       </section>

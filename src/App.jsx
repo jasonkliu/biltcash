@@ -136,7 +136,11 @@ function AnnualFeePage({ dark }) {
           <div className="stats">
             <Stat label="Card annual fee" value={usd(PREMIUM_ANNUAL_FEE)} />
             <Stat label="Authorized users" value={usd(authorizedUserFees)} hint={`${authorizedUsers} × ${usd(AUTHORIZED_USER_ANNUAL_FEE)} annually`} />
-            <Stat label="Hotel credit used" value={`−${usd(hotelCredit)}`} hint="Bilt Gold: stack up to $100/mo Bilt Cash with each $200 semiannual hotel credit" />
+            <Stat
+              label="Hotel credit used"
+              value={`−${usd(hotelCredit)}`}
+              hint={<>• Blue and Silver members: stack up to $50/mo Bilt Cash with each $200 semiannual hotel credit.<br />• Gold and Platinum members: stack up to $100/mo Bilt Cash with each $200 semiannual hotel credit.</>}
+            />
             <Stat label="Effective annual fee" value={usd(effectiveFee)} />
             <Stat label="Break-even point value" value={breakEvenCpp === null ? '—' : `${breakEvenCpp.toFixed(2)}¢`} hint="needed to cover effective fee" />
           </div>
